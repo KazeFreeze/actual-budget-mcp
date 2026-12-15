@@ -36,11 +36,7 @@ async function newClient(
     requestInit: { headers: { Authorization: `Bearer ${apiKey}` } },
   });
   const client = new Client({ name: 'e2e-smoke', version: '1.0.0' });
-  // Cast: SDK's StreamableHTTPClientTransport declares `sessionId: string | undefined`
-  // (a property), but the Transport interface expects `sessionId?: string` (optional).
-  // Under `exactOptionalPropertyTypes`, these are incompatible despite being
-  // structurally equivalent. Same workaround as src/app.ts uses for the server side.
-  await client.connect(transport as unknown as Parameters<typeof client.connect>[0]);
+  await client.connect(transport);
   return { client, transport };
 }
 
@@ -158,6 +154,47 @@ describe('e2e: actual-budget-mcp v2 over Streamable HTTP', () => {
       });
       const afterContent = getAfter.content as Array<{ type: string; text: string }>;
       expect(afterContent[0]?.text).toBe('');
+    } finally {
+      await transport.close();
+    }
+  });
+
+  it('reflects transaction edits in the account balance and reads the budget month', async () => {
+    const { client, transport } = await newClient(stack.apiKey);
+    async function call(name: string, args: Record<string, unknown> = {}): Promise<string> {
+      const result = await client.callTool({ name, arguments: args });
+      const [content] = result.content as Array<{ type: string; text: string }>;
+      expect(result.isError, content?.text).not.toBe(true);
+      if (content?.type !== 'text') throw new Error('Missing text from ' + name);
+      return content.text;
+    }
+
+    try {
+      const date = new Date().toISOString().slice(0, 10);
+      const month = date.slice(0, 7);
+      await call('create-account', { name: 'E2E Checking' });
+      const accounts = JSON.parse(await call('get-accounts')) as Array<{
+        id: string;
+        name: string;
+      }>;
+      const account = accounts.find((a) => a.name === 'E2E Checking');
+      if (!account) throw new Error('Missing E2E Checking account');
+      const accountId = account.id;
+      const balance = async (): Promise<number> =>
+        Number(await call('get-account-balance', { id: accountId }));
+      expect(await balance()).toBe(0);
+
+      await call('add-transactions', { accountId, transactions: [{ date, amount: 1200 }] });
+      expect(await balance()).toBe(1200);
+      const range = { accountId, sinceDate: date, untilDate: date };
+      const [tx] = JSON.parse(await call('get-transactions', range)) as Array<{ id: string }>;
+      if (!tx) throw new Error('Missing E2E transaction');
+      await call('update-transaction', { id: tx.id, fields: { amount: 900 } });
+      expect(JSON.parse(await call('get-transactions', range))).toMatchObject([
+        { id: tx.id, amount: 900 },
+      ]);
+      expect(await balance()).toBe(900);
+      expect(JSON.parse(await call('get-budget-month', { month }))).toMatchObject({ month });
     } finally {
       await transport.close();
     }

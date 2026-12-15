@@ -1,5 +1,5 @@
 import type pino from 'pino';
-import type { Express } from 'express';
+import type { Express, RequestHandler } from 'express';
 import type { Config } from './config.js';
 import type { ActualClient } from './client/actual-client.js';
 import type { SyncCoalescer } from './client/sync-coalescer.js';
@@ -24,13 +24,14 @@ export async function createApp(
   const helmet = (await import('helmet')).default;
   const { rateLimit, ipKeyGenerator } = await import('express-rate-limit');
   const app = express();
+  const parseJson: RequestHandler = express.json();
 
   app.use((req, res, next) => {
     if (req.path === '/messages') {
       next();
       return;
     }
-    express.json()(req, res, next);
+    parseJson(req, res, next);
   });
 
   app.use(helmet({ contentSecurityPolicy: false }));
@@ -163,13 +164,7 @@ export async function createApp(
             void sessionServer.close();
           },
         });
-        // Cast: SDK's transport declares `onclose: (() => void) | undefined`
-        // but the Transport interface uses `onclose?: () => void`. Under
-        // `exactOptionalPropertyTypes` these are incompatible despite being
-        // structurally equivalent.
-        await sessionServer.connect(
-          sessionTransport as Parameters<typeof sessionServer.connect>[0],
-        );
+        await sessionServer.connect(sessionTransport);
         entry = { transport: sessionTransport, server: sessionServer };
       }
 
