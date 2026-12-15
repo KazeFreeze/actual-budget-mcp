@@ -49,7 +49,7 @@ const ConfigSchema = z
     logLevel: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   })
   .refine((c) => c.mcpTransport === 'stdio' || c.mcpApiKeys.length > 0, {
-    message: 'MCP_API_KEYS is required when transport is http or sse',
+    error: 'MCP_API_KEYS is required when transport is http or sse',
     path: ['mcpApiKeys'],
   });
 
