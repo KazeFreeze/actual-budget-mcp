@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.6](https://github.com/KazeFreeze/actual-budget-mcp/compare/v3.2.5...v3.2.6) (2026-12-15)
+
+
+### Bug Fixes
+
+* support Actual Budget 26.12.0 databases ([#59](https://github.com/KazeFreeze/actual-budget-mcp/issues/59)) ([5c8a0e7](https://github.com/KazeFreeze/actual-budget-mcp/commit/5c8a0e7d77d0713f0e7f849e830041c84a380ee4))
+
 ## [3.2.5](https://github.com/KazeFreeze/actual-budget-mcp/compare/v3.2.4...v3.2.5) (2026-09-04)
 
 
